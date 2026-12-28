@@ -62,6 +62,7 @@ dialog{max-width:min(360px,88vw);border:3px solid var(--ink);border-radius:18px;
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 #emo{z-index:7;background:#cfe3c4}#emoM{margin:4px 0 10px;text-align:center}#emoG{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px;margin:auto}#emoG figure{margin:0;padding:8px;background:var(--paper,#fffdf7);border:3px solid var(--ink);border-radius:14px}#emoG img{display:block;width:100%;aspect-ratio:1}#emoG .wait img{opacity:0}#emoG div{display:flex;gap:6px}#emoG button,#emoG a{flex:1;min-width:0;min-height:44px;display:grid;place-items:center;padding:4px;font:700 19px/1 var(--hand);color:var(--ink);background:#f7d23b;border:3px solid var(--ink);border-radius:12px;text-decoration:none}#emoG a{background:#fff}
+#emoMore{display:block;margin:14px auto 4px;min-height:44px;padding:4px 10px;border:0;background:none;box-shadow:none;text-decoration:underline;font-size:17px}#emoMore[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -94,7 +95,7 @@ dialog{max-width:min(360px,88vw);border:3px solid var(--ink);border-radius:18px;
     <header><h2 id="traceT" role="status"></h2></header>
     <div class="paper"><canvas id="traceC" aria-label="따라 그리기"></canvas></div>
     <div class="bar"><i id="traceBar"></i></div>
-    <div class="row"><button id="traceOk" class="go">그만 놓아주기</button></div>
+    <div class="row"><button id="traceOk" class="go">살살 말려 주기</button></div>
   </section>
 
   <section id="naming" class="sheet" hidden><form id="nameF">
@@ -104,14 +105,14 @@ dialog{max-width:min(360px,88vw);border:3px solid var(--ink);border-radius:18px;
 
   <section id="card" class="sheet" hidden><div class="scroll"><img id="cardP" alt=""><div id="cardT"></div></div><p id="cardM"></p><div class="row"><button id="cardCopy">글 복사</button><button id="cardEmo" hidden>이모티콘</button><button id="cardOk" class="go">간직하기</button></div></section>
 
-  <section id="emo" class="sheet" hidden><header><h2 id="emoT"></h2></header><div class="scroll"><p id="emoM" role="status"></p><div id="emoG"></div></div><div class="row"><button id="emoOut" hidden>인터넷에서 열기</button><button id="emoOk" class="go">다음</button></div></section>
+  <section id="emo" class="sheet" hidden><header><h2 id="emoT"></h2></header><div class="scroll"><p id="emoM" role="status"></p><div id="emoG"></div><button id="emoMore" hidden>움직이는 영상 편지도 있나요?</button></div><div class="row"><button id="emoOut" hidden>인터넷에서 열기</button><button id="emoOk" class="go">다음</button></div></section>
 
   <section id="shop" class="sheet" hidden>
     <div class="scroll"><h2 id="shopT"></h2><img id="shopP" alt="">
-      <div id="shopA"><p class="dim">편지와 카드, 이모티콘, 마을에 놀러 가기는 언제나 무료입니다.</p>
+      <div id="shopA"><p class="dim">아직 팔지 않습니다. 있으면 좋을지 여쭤보는 화면입니다. 편지와 카드, 이모티콘, 마을은 언제나 무료입니다.</p>
         <button data-got="영상 편지 5,900원"><b>영상 편지</b><em>5,900원</em><small>내 친구와 물건들이 나오는 짧은 영상 (AI로 만듭니다)</small></button>
         <button data-got="월 구독 9,900원"><b>종이 마을 구독</b><em>매달 9,900원</em><small>영상 편지 달마다 한 명, 계절 마을, 친구들의 교환일기, 이달의 엽서</small></button></div>
-      <div id="shopB" role="status"><h3>아직 준비 중입니다</h3><p>돈은 한 푼도 나가지 않았습니다. 무엇을 만들면 좋을지 알아보는 중입니다.</p><p>고르신 것: <b id="shopG"></b></p><p>이 화면을 캡처해서 게임을 보내 준 분께 보내 주시면 큰 도움이 됩니다.</p><button id="shopOk" class="go">종이 마을 가 보기</button></div></div>
+      <div id="shopB" role="status"><h3>아직 준비 중입니다</h3><p>돈은 한 푼도 나가지 않았습니다. 무엇을 만들면 좋을지 알아보는 중입니다.</p><p>고르신 것: <b id="shopG"></b></p><p>이 화면을 캡처해서 게임을 보내 준 분께 보내 주시면 큰 도움이 됩니다.</p><button id="shopOk" class="go">돌아가기</button></div></div>
     <button id="shopNo">괜찮아요, 편지로 충분해요</button></section>
 
   <section id="note" class="sheet" hidden><header><button id="noteBack">뒤로</button><h2>수첩</h2></header><div class="scroll"><h3 id="noteS"></h3><button id="cutAgain">친구와 배경 나누기</button>
@@ -590,12 +591,12 @@ function trace(strokes, ink, holds) {
 		on: 0
 	})));
 	const all = pts.flat().filter((q) => q.x >= 0 && q.x <= 600 && q.y >= 0 && q.y <= 800);
-	let raf = 0, touched = 0, last = null, ended = false;
+	let raf = 0, last = null, ended = false;
 	return new Promise((ok) => {
 		const late = setTimeout(() => {
 			$("traceOk").hidden = false;
 		}, 9e3);
-		$("traceOk").textContent = holds ? "이만하면 됐어" : "그만 놓아주기";
+		$("traceOk").textContent = holds ? "이만하면 됐어" : "살살 말려 주기";
 		const close = () => {
 			clearTimeout(late);
 			cancelAnimationFrame(raf);
@@ -614,7 +615,7 @@ function trace(strokes, ink, holds) {
 				const o = pts[i];
 				o.forEach((q, j) => {
 					const a = o[j - 1] ?? q;
-					if (!holds && q.on > 0) q.on = Math.max(0, q.on - .012);
+					if (!holds && q.on > .35) q.on = Math.max(.35, q.on - .012);
 					if (q.on <= 0) return;
 					t.globalAlpha = Math.min(1, q.on);
 					const [x, y] = wob(a.x, a.y, f, 2.5), [u, v] = wob(q.x, q.y, f, 2.5);
@@ -634,13 +635,10 @@ function trace(strokes, ink, holds) {
 			last = p;
 			for (let i = 0; i <= n; i++) {
 				const x = a[0] + (p[0] - a[0]) * i / n, y = a[1] + (p[1] - a[1]) * i / n;
-				for (const q of all) if (q.on < .9 && Math.hypot(q.x - x, q.y - y) < 46) {
-					q.on = 1.6;
-					touched++;
-				}
+				for (const q of all) if (q.on < .9 && Math.hypot(q.x - x, q.y - y) < 46) q.on = 1.6;
 			}
-			const part = holds ? all.filter((q) => q.on).length / all.length : touched / all.length;
-			$("traceBar").style.width = Math.min(100, holds ? part / .6 * 100 : all.filter((q) => q.on > .3).length / all.length * 100) + "%";
+			const part = all.filter((q) => q.on).length / all.length;
+			$("traceBar").style.width = Math.min(100, part / .6 * 100) + "%";
 			if (holds && part >= .6) {
 				ended = true;
 				all.forEach((q) => {
@@ -650,8 +648,8 @@ function trace(strokes, ink, holds) {
 				$("traceT").textContent = "다시 진해졌습니다!";
 				setTimeout(close, 900);
 			}
-			if (!holds && part >= .5) {
-				$("traceT").textContent = "자꾸 다시 흐려집니다";
+			if (!holds && part >= .6) {
+				$("traceT").textContent = "그려 준 선이 남았습니다";
 				$("traceOk").hidden = false;
 			}
 		};
@@ -2263,7 +2261,7 @@ function carried() {
 	}
 }
 var turn = 0;
-async function gifts(name, me, food, ok = "닫기") {
+async function gifts(name, me, food, ok = "닫기", more) {
 	const my = ++turn;
 	$("emo").hidden = false;
 	$("emoT").textContent = `${name} 이모티콘`;
@@ -2282,7 +2280,7 @@ async function gifts(name, me, food, ok = "닫기") {
 			r();
 		};
 	});
-	let first = "";
+	$("emoMore").hidden = true;
 	const cells = EMOS.map((t) => {
 		const f = document.createElement("figure"), i = new Image(), b = document.createElement("div");
 		i.alt = `${name}: ${t}`;
@@ -2299,7 +2297,10 @@ async function gifts(name, me, food, ok = "닫기") {
 		await new Promise((r) => setTimeout(r, 30));
 		if (turn !== my && n) break;
 		const url = await emoGif(n, me, food), file = `paper-friend-${n + 1}.gif`;
-		if (!n) first = url;
+		if (!n && more) {
+			$("emoMore").hidden = false;
+			$("emoMore").onclick = () => more(url);
+		}
 		i.src = url;
 		f.className = "";
 		if (can) {
@@ -2328,7 +2329,6 @@ async function gifts(name, me, food, ok = "닫기") {
 		}
 	}
 	await done;
-	return first;
 }
 // friend/src/ui.ts
 var ui_exports = /* @__PURE__ */ __exportAll({
@@ -4213,13 +4213,7 @@ var DAYS = [
 			await keep();
 			hint("");
 			await card(img, text, "다음", "종이 마을에 도착한 친구");
-			const hi = await gifts(l.friend.name, l.friend.strokes, l.items.find((i) => i.kind === "food")?.strokes, "다음");
-			save.picks.push({
-				name: l.friend.name,
-				got: await shop(l.friend.name, hi),
-				at: Date.now()
-			});
-			await keep("picks");
+			await gifts(l.friend.name, l.friend.strokes, l.items.find((i) => i.kind === "food")?.strokes, "종이 마을 가 보기");
 		}
 	]
 ];
@@ -4597,7 +4591,7 @@ function paintTown(move = false) {
 		marks.forEach((m) => m());
 		if (!calm) weather(g, v.season, now, W, PH);
 		bub = null;
-		const n = Math.floor((now - t0) / 7200), u = (now - t0) % 7200;
+		const ms = Math.max(0, now - t0), n = Math.floor(ms / 7200), u = ms % 7200;
 		if (all.length) {
 			const c = n % 4 === 3 || !talk.length ? null : talk[(n - Math.floor(n / 4)) % talk.length], a = c ? c.a : n % all.length, who = c && u > 3500 ? c.b < 0 ? c.a : c.b : a, text = c ? u > 3500 ? c.back : c.say : ((t) => t[Math.floor(n / 4) % t.length])(all[a].work && all[a].n.job && JOB[all[a].n.job] ? [JOB[all[a].n.job].work] : TALK[all[a].n.soul ?? "gentle"].town);
 			if (u < 6900) bub = {
@@ -4980,7 +4974,14 @@ function touch(t) {
 var demo = newLife("", friendDoodle());
 var visit = (n) => {
 	card(n.card, n.letter, "닫기", `${n.name}의 카드`, () => {
-		gifts(n.name, n.strokes, n.dish);
+		gifts(n.name, n.strokes, n.dish, "닫기", async (hi) => {
+			save.picks.push({
+				name: n.name,
+				got: await shop(n.name, hi),
+				at: Date.now()
+			});
+			await keep("picks");
+		});
 	});
 };
 function goHome() {
