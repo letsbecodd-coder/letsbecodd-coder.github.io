@@ -60,6 +60,8 @@ dialog{max-width:min(360px,88vw);border:3px solid var(--ink);border-radius:18px;
 @media(max-height:560px){#pad{display:grid;grid-template:auto auto auto 1fr/minmax(0,1fr) 172px;gap:8px 12px;padding:8px 12px}#pad>header{grid-area:1/2;flex-wrap:wrap;min-height:0;gap:6px}#pad h2{font-size:20px}#pad .paper{grid-area:1/1/5/2}#pad .tools{grid-area:2/2;flex-wrap:wrap}#cols{flex-wrap:wrap}#pens button,#cols button{min-height:36px}#padMsg{grid-area:4/2;font-size:14px}#pad .row{grid-area:3/2;gap:6px}#pad .row button{min-height:40px;font-size:17px}#padOk{order:-1;flex-basis:100%!important}}
 @media(max-height:600px){#dock{height:128px}#titleBox{top:58px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#emo{z-index:7;background:#cfe3c4}#emoM{margin:4px 0 10px;text-align:center}#emoG{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px;margin:auto}#emoG figure{margin:0;padding:8px;background:var(--paper,#fffdf7);border:3px solid var(--ink);border-radius:14px}#emoG img{display:block;width:100%;aspect-ratio:1}#emoG .wait img{opacity:0}#emoG div{display:flex;gap:6px}#emoG button,#emoG a{flex:1;min-width:0;min-height:44px;display:grid;place-items:center;padding:4px;font:700 19px/1 var(--hand);color:var(--ink);background:#f7d23b;border:3px solid var(--ink);border-radius:12px;text-decoration:none}#emoG a{background:#fff}
 </style>
 </head>
 <body>
@@ -100,14 +102,15 @@ dialog{max-width:min(360px,88vw);border:3px solid var(--ink);border-radius:18px;
     <input id="nameI" maxlength="8" autocomplete="off" placeholder="예: 콩이" aria-label="친구 이름"><p id="nameM" role="status"></p>
     <button class="go">이 이름으로 부르기</button></form></section>
 
-  <section id="card" class="sheet" hidden><div class="scroll"><img id="cardP" alt=""><div id="cardT"></div></div><p id="cardM"></p><div class="row"><button id="cardCopy">글 복사</button><button id="cardOk" class="go">간직하기</button></div></section>
+  <section id="card" class="sheet" hidden><div class="scroll"><img id="cardP" alt=""><div id="cardT"></div></div><p id="cardM"></p><div class="row"><button id="cardCopy">글 복사</button><button id="cardEmo" hidden>이모티콘</button><button id="cardOk" class="go">간직하기</button></div></section>
+
+  <section id="emo" class="sheet" hidden><header><h2 id="emoT"></h2></header><div class="scroll"><p id="emoM" role="status"></p><div id="emoG"></div></div><div class="row"><button id="emoOut" hidden>인터넷에서 열기</button><button id="emoOk" class="go">다음</button></div></section>
 
   <section id="shop" class="sheet" hidden>
     <div class="scroll"><h2 id="shopT"></h2><img id="shopP" alt="">
-      <div id="shopA"><p class="dim">편지와 카드, 마을에 놀러 가기는 언제나 무료입니다.</p>
-        <button data-got="이모티콘 1,900원"><b>움직이는 이모티콘 4개</b><em>1,900원</em><small>안녕, 냠냠, 쿨쿨, 고마워</small></button>
+      <div id="shopA"><p class="dim">편지와 카드, 이모티콘, 마을에 놀러 가기는 언제나 무료입니다.</p>
         <button data-got="영상 편지 5,900원"><b>영상 편지</b><em>5,900원</em><small>내 친구와 물건들이 나오는 짧은 영상 (AI로 만듭니다)</small></button>
-        <button data-got="월 구독 9,900원"><b>종이 마을 구독</b><em>매달 9,900원</em><small>영상 편지 달마다 한 명, 이모티콘 무제한, 계절 마을, 친구들의 교환일기, 이달의 엽서</small></button></div>
+        <button data-got="월 구독 9,900원"><b>종이 마을 구독</b><em>매달 9,900원</em><small>영상 편지 달마다 한 명, 계절 마을, 친구들의 교환일기, 이달의 엽서</small></button></div>
       <div id="shopB" role="status"><h3>아직 준비 중입니다</h3><p>돈은 한 푼도 나가지 않았습니다. 무엇을 만들면 좋을지 알아보는 중입니다.</p><p>고르신 것: <b id="shopG"></b></p><p>이 화면을 캡처해서 게임을 보내 준 분께 보내 주시면 큰 도움이 됩니다.</p><button id="shopOk" class="go">종이 마을 가 보기</button></div></div>
     <button id="shopNo">괜찮아요, 편지로 충분해요</button></section>
 
@@ -214,6 +217,44 @@ function bounds(st) {
 		h: y1 - y0
 	};
 }
+function closed(st, b, R, pad, Q, w, h, base) {
+	const more = Math.ceil(R / Q) + 2, W2 = w + more * 2, H2 = h + more * 2, m = sheet(W2, H2);
+	m.g.setTransform(1 / Q, 0, 0, 1 / Q, more + 1 + (pad - b.x0) / Q, more + 1 + (pad - b.y0) / Q);
+	for (const s of st) paint(m.g, s, 0, 0, 24 + R * 2, "#000");
+	const d = m.g.getImageData(0, 0, W2, H2).data, out = new Uint8Array(W2 * H2), q = [0];
+	out[0] = 1;
+	const near = (i, wide) => {
+		const x = i % W2, l = x > 0, r = x < W2 - 1, a = [
+			l ? i - 1 : -1,
+			r ? i + 1 : -1,
+			i - W2,
+			i + W2
+		];
+		if (wide) a.push(l ? i - W2 - 1 : -1, r ? i - W2 + 1 : -1, l ? i + W2 - 1 : -1, r ? i + W2 + 1 : -1);
+		return a.filter((j) => j >= 0 && j < W2 * H2);
+	};
+	while (q.length) for (const j of near(q.pop(), false)) if (!out[j] && d[j * 4 + 3] < 128) {
+		out[j] = 1;
+		q.push(j);
+	}
+	const line = (i) => {
+		const x = i % W2 - more, y = Math.floor(i / W2) - more;
+		return x >= 0 && y >= 0 && x < w && y < h && base[(y * w + x) * 4 + 3] >= 128;
+	};
+	let edge = [];
+	for (let i = 0; i < out.length; i++) if (out[i] && near(i, false).some((j) => !out[j])) edge.push(i);
+	for (let n = 0; n < Math.round(R / Q); n++) {
+		const next = [];
+		for (const i of edge) for (const j of near(i, n % 2 > 0)) if (!out[j] && !line(j)) {
+			out[j] = 1;
+			next.push(j);
+		}
+		edge = next;
+	}
+	const o = new Uint8Array(w * h);
+	for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[y * w + x] = out[(y + more) * W2 + x + more];
+	return o;
+}
 function sprite(st, ink = 1, bites = 0) {
 	const b = bounds(st), pad = 20, w = b.w + 40, h = b.h + 40, Q = 4, mw = Math.ceil(w / Q) + 2, mh = Math.ceil(h / Q) + 2, m = sheet(mw, mh);
 	m.g.setTransform(1 / Q, 0, 0, 1 / Q, 1 + (pad - b.x0) / Q, 1 + (pad - b.y0) / Q);
@@ -230,6 +271,22 @@ function sprite(st, ink = 1, bites = 0) {
 		]) if (j >= 0 && j < mw * mh && !out[j] && px.data[j * 4 + 3] < 128) {
 			out[j] = 1;
 			q.push(j);
+		}
+	}
+	const area = mw * mh, inside = (o) => {
+		let n = 0;
+		for (let i = 0; i < area; i++) if (!o[i] && px.data[i * 4 + 3] < 128) n++;
+		return n / area;
+	}, had = inside(out);
+	if (had < .25) for (const r of [
+		.07,
+		.12,
+		.17
+	]) {
+		const t = closed(st, b, Math.max(w, h) * r, pad, Q, mw, mh, px.data);
+		if (inside(t) > had + .2) {
+			out.set(t);
+			break;
 		}
 	}
 	for (let i = 0; i < mw * mh; i++) {
@@ -287,13 +344,14 @@ function traits(st) {
 		wide: b.w > b.h * 1.8
 	};
 }
-function gif(frames, delay = 16) {
+function gif(frames, delay = 16, clear = false) {
 	const w = frames[0].width, h = frames[0].height, data = frames.map((c) => c.getContext("2d").getImageData(0, 0, w, h).data), count = /* @__PURE__ */ new Map();
 	for (const d of data) for (let i = 0; i < d.length; i += 4) {
+		if (clear && d[i + 3] < 128) continue;
 		const k = d[i] >> 3 << 10 | d[i + 1] >> 3 << 5 | d[i + 2] >> 3;
 		count.set(k, (count.get(k) ?? 0) + 1);
 	}
-	const pal = [...count].sort((a, b) => b[1] - a[1]).slice(0, 256).map((x) => x[0]), rgb = pal.map((k) => [
+	const pal = [...count].sort((a, b) => b[1] - a[1]).slice(0, 255).map((x) => x[0]), rgb = pal.map((k) => [
 		(k >> 10) * 8.226,
 		(k >> 5 & 31) * 8.226,
 		(k & 31) * 8.226
@@ -331,9 +389,9 @@ function gif(frames, delay = 16) {
 	str("NETSCAPE2.0");
 	out.push(3, 1, 0, 0, 0);
 	for (const d of data) {
-		out.push(33, 249, 4, 0);
+		out.push(33, 249, 4, clear ? 9 : 0);
 		u16(delay);
-		out.push(0, 0, 44);
+		out.push(clear ? 255 : 0, 0, 44);
 		u16(0);
 		u16(0);
 		u16(w);
@@ -353,7 +411,7 @@ function gif(frames, delay = 16) {
 		emit(256);
 		let cur = -1;
 		for (let i = 0; i < d.length; i += 4) {
-			const v = find(d[i] >> 3 << 10 | d[i + 1] >> 3 << 5 | d[i + 2] >> 3);
+			const v = clear && d[i + 3] < 128 ? 255 : find(d[i] >> 3 << 10 | d[i + 1] >> 3 << 5 | d[i + 2] >> 3);
 			if (cur < 0) {
 				cur = v;
 				continue;
@@ -1996,38 +2054,108 @@ async function noteImg(text, a, b) {
 	words(g, text, 44, 430, 512, 54, 6);
 	return c.toDataURL("image/png");
 }
-async function hiGif(me) {
-	await ready("안녕!");
-	const Z = 300, s = sprite(me), k = Math.min(190 / s.h, 200 / s.w);
-	return gif([
-		0,
-		1,
-		2,
-		3,
-		4,
-		5,
-		6,
-		7
-	].map((i) => {
-		const { c, g } = sheet(Z, Z), t = Math.sin(i * Math.PI / 4), up = Math.abs(t);
-		g.fillStyle = "#fffdf7";
-		g.fillRect(0, 0, Z, Z);
-		g.fillStyle = "#33292b22";
-		g.beginPath();
-		g.ellipse(Z / 2, 282, 62 - up * 14, 7, 0, 0, 7);
-		g.fill();
-		g.save();
-		g.translate(Z / 2, 282 - up * 16);
-		g.rotate(t * .16);
-		g.scale(1.04 - up * .04, .95 + up * .05);
-		g.drawImage(s.f[i % 3], -s.w * k / 2, -s.h * k, s.w * k, s.h * k);
-		g.restore();
-		g.fillStyle = "#33292b";
-		g.font = `700 50px ${FONT}`;
+var EMOS = [
+	"안녕!",
+	"밥 먹었어?",
+	"사랑해",
+	"잘 자"
+];
+async function emoGif(n, me, food) {
+	const t = EMOS[n];
+	await ready(t);
+	const Z = 300, F = 8, s = sprite(me), k = Math.min(200 / s.h, 215 / s.w), dish = n === 1 && food?.length ? sprite(food) : null;
+	return gif(Array.from({ length: F }, (_, i) => {
+		const { c, g } = sheet(Z, Z), a = i * Math.PI * 2 / F, q = Math.sin(a), up = Math.abs(q), heart = (x, y, r) => {
+			g.font = `${r}px ${FONT}`;
+			g.lineWidth = 7;
+			g.strokeStyle = "#fff";
+			g.strokeText("♥", x, y);
+			g.fillStyle = "#e8503a";
+			g.fillText("♥", x, y);
+		};
+		const [dx, dy, rot, sx, sy] = [
+			[
+				0,
+				up * 16,
+				q * .16,
+				1.04 - up * .04,
+				.95 + up * .05
+			],
+			[
+				dish ? -34 : 0,
+				0,
+				i < F / 2 ? .1 : -.1,
+				1 + up * .02,
+				1 - up * .03
+			],
+			[
+				0,
+				up * 6,
+				q * .06,
+				1 + up * .05,
+				1 + up * .05
+			],
+			[
+				-12,
+				0,
+				-.13,
+				1 - q * .02,
+				1 + q * .035
+			]
+		][n];
+		g.lineJoin = "round";
 		g.textAlign = "center";
-		g.fillText("안녕!", Z / 2, 52 - up * 5);
+		g.save();
+		g.translate(Z / 2 + dx, 286 - dy);
+		g.rotate(rot);
+		g.scale(sx, sy);
+		g.drawImage(s.f[n === 3 ? (i >> 1) % 3 : i % 3], -s.w * k / 2, -s.h * k, s.w * k, s.h * k);
+		g.restore();
+		if (dish) place(g, dish, 238, 288 - up * 10, 96, i % 3, q * .1);
+		if (n === 2) for (const [x, y, p] of [
+			[
+				34,
+				210,
+				0
+			],
+			[
+				266,
+				190,
+				.45
+			],
+			[
+				44,
+				130,
+				.7
+			]
+		]) {
+			const u = (i / F + p) % 1;
+			heart(x + Math.sin(u * 7) * 5, y - u * 42, 12 + 30 * Math.sin(Math.PI * u));
+		}
+		const word = (w, x, y, z, r = 0) => {
+			g.save();
+			g.translate(x, y);
+			g.rotate(r);
+			g.font = `700 ${z}px ${FONT}`;
+			g.lineWidth = 10;
+			g.strokeStyle = "#fff";
+			g.strokeText(w, 0, 0);
+			g.fillStyle = "#33292b";
+			g.fillText(w, 0, 0);
+			g.restore();
+		};
+		if (n === 3) for (let z = 0; z < 3; z++) {
+			const u = (i / F + z / 3) % 1;
+			if (u > .06 && u < .94) word("z", 246 + u * 32, 170 - u * 90, 18 + u * 22, -.2);
+		}
+		word(t, Z / 2, 52 - (n ? 0 : up * 5), n === 1 ? 46 : 52, q * .05);
 		return c;
-	}), 10);
+	}), [
+		10,
+		15,
+		12,
+		20
+	][n], true);
 }
 async function byeCard(name, me, bag, line) {
 	await ready(name + line + "종이 마을에서너의");
@@ -2093,6 +2221,115 @@ async function byeCard(name, me, bag, line) {
 		return c;
 	}), 18);
 }
+// friend/src/emo.ts
+var kakao = /KAKAOTALK/i.test(navigator.userAgent);
+var framed = (() => {
+	try {
+		return self !== top;
+	} catch {
+		return true;
+	}
+})();
+var fileOf = (url, name) => new File([Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0))], name, { type: "image/gif" });
+var thin = (st, n) => {
+	const all = st.reduce((a, s) => a + s.p.length, 0), k = Math.max(1, all / n);
+	return st.map((s) => ({
+		...s,
+		p: s.p.filter((_, i) => i === 0 || i === s.p.length - 1 || Math.floor(i / k) !== Math.floor((i - 1) / k))
+	}));
+};
+var pack = (st, n) => thin(st, n).map((s) => [
+	Math.max(0, COLORS.indexOf(s.c)),
+	Math.round(s.w),
+	...s.p.flatMap(([x, y]) => [Math.round(x), Math.round(y)])
+].join(".")).join("_");
+var open = (t) => (t ?? "").split("_").slice(0, 200).map((l) => l.split(".").map(Number)).filter((a) => a.length >= 4 && a.length % 2 === 0 && a.every((v) => Number.isFinite(v) && v >= -200 && v <= 1200)).map(([c, w, ...p]) => ({
+	c: COLORS[c] ?? COLORS[0],
+	w: Math.min(60, Math.max(4, w)),
+	p: Array.from({ length: p.length / 2 }, (_, i) => [p[i * 2], p[i * 2 + 1]])
+}));
+var carry = (name, me, food) => `${location.origin}${location.pathname}#e=${encodeURIComponent(name)}~${pack(me, 500)}~${food ? pack(food, 200) : ""}`;
+function carried() {
+	try {
+		if (!location.hash.startsWith("#e=")) return null;
+		const [n, m, f] = location.hash.slice(3).split("~"), me = open(m), food = open(f);
+		return me.length ? {
+			name: decodeURIComponent(n).slice(0, 8),
+			me,
+			food: food.length ? food : void 0
+		} : null;
+	} catch {
+		return null;
+	}
+}
+var turn = 0;
+async function gifts(name, me, food, ok = "닫기") {
+	const my = ++turn;
+	$("emo").hidden = false;
+	$("emoT").textContent = `${name} 이모티콘`;
+	$("emoOk").textContent = ok;
+	$("emo").querySelector(".scroll").scrollTop = 0;
+	$("emoOut").hidden = !kakao;
+	const probe = new File(["x"], "a.gif", { type: "image/gif" }), can = !framed && !!navigator.canShare?.({ files: [probe] }), save = !framed && !kakao;
+	$("emoM").textContent = can ? "무료 선물입니다. 보내기를 누르면 카톡이나 문자로 보낼 수 있습니다." : kakao ? "무료 선물입니다. 길게 눌러도 저장이 안 되면 아래 “인터넷에서 열기”를 눌러 주세요." : save ? "무료 선물입니다. 저장해서 사진처럼 보내면 됩니다." : "무료 선물입니다. 그림을 길게 누르면 저장할 수 있습니다.";
+	$("emoOut").onclick = () => {
+		location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(carry(name, me, food));
+	};
+	const done = new Promise((r) => {
+		$("emoOk").onclick = () => {
+			turn++;
+			$("emo").hidden = true;
+			r();
+		};
+	});
+	let first = "";
+	const cells = EMOS.map((t) => {
+		const f = document.createElement("figure"), i = new Image(), b = document.createElement("div");
+		i.alt = `${name}: ${t}`;
+		f.className = "wait";
+		f.append(i, b);
+		return {
+			f,
+			i,
+			b
+		};
+	});
+	$("emoG").replaceChildren(...cells.map((c) => c.f));
+	for (const [n, { f, i, b }] of cells.entries()) {
+		await new Promise((r) => setTimeout(r, 30));
+		if (turn !== my && n) break;
+		const url = await emoGif(n, me, food), file = `paper-friend-${n + 1}.gif`;
+		if (!n) first = url;
+		i.src = url;
+		f.className = "";
+		if (can) {
+			const x = document.createElement("button");
+			x.textContent = "보내기";
+			x.onclick = async () => {
+				S.pop();
+				try {
+					await navigator.share({ files: [fileOf(url, file)] });
+				} catch (e) {
+					if (e.name !== "AbortError") $("emoM").textContent = "보내기가 막혀 있습니다. 저장하거나 그림을 길게 눌러 주세요.";
+				}
+			};
+			b.append(x);
+		}
+		if (save) {
+			const a = document.createElement("a");
+			a.textContent = "저장";
+			a.href = URL.createObjectURL(fileOf(url, file));
+			a.download = file;
+			a.onclick = () => {
+				S.pop();
+				$("emoM").textContent = "저장했습니다. 사진첩이나 내려받은 파일에서 찾을 수 있습니다.";
+			};
+			b.append(a);
+		}
+	}
+	await done;
+	return first;
+}
 // friend/src/ui.ts
 var ui_exports = /* @__PURE__ */ __exportAll({
 	RISK: () => RISK,
@@ -2143,6 +2380,7 @@ function reset() {
 		"cut",
 		"trace",
 		"card",
+		"emo",
 		"shop",
 		"naming"
 	]) $(i).hidden = true;
@@ -2283,7 +2521,9 @@ function waitTouch(ok) {
 		};
 	});
 }
-function card(img, lines, ok = "간직하기", alt = "쪽지") {
+function card(img, lines, ok = "간직하기", alt = "쪽지", emo) {
+	$("cardEmo").hidden = !emo;
+	$("cardEmo").onclick = () => emo?.();
 	$("cardP").src = img;
 	$("cardP").alt = alt;
 	$("cardT").replaceChildren(...lines.map((l) => {
@@ -3104,7 +3344,7 @@ var gain = (n) => {
 	store();
 	return n;
 };
-function visit() {
+function visit$1() {
 	const v = V();
 	if (v.seen === day()) return 0;
 	const first = !v.seen;
@@ -3964,7 +4204,8 @@ var DAYS = [
 				soul: l.soul,
 				ev: l.ev,
 				food: l.items.find((i) => i.kind === "food")?.label,
-				job: l.mem.job
+				job: l.mem.job,
+				dish: l.items.find((i) => i.kind === "food")?.strokes
 			});
 			await keep("town");
 			graduate(l.items.length);
@@ -3972,9 +4213,10 @@ var DAYS = [
 			await keep();
 			hint("");
 			await card(img, text, "다음", "종이 마을에 도착한 친구");
+			const hi = await gifts(l.friend.name, l.friend.strokes, l.items.find((i) => i.kind === "food")?.strokes, "다음");
 			save.picks.push({
 				name: l.friend.name,
-				got: await shop(l.friend.name, await hiGif(l.friend.strokes)),
+				got: await shop(l.friend.name, hi),
 				at: Date.now()
 			});
 			await keep("picks");
@@ -4013,15 +4255,16 @@ async function run(done) {
 			me.x = me.tx = .45;
 			me.wander = false;
 			if (l.done === today()) {
-				hint("새근새근 자고 있습니다. 내일 다시 만나요");
-				await new Promise((ok) => {
-					const t = setInterval(() => {
-						if (save.life !== l || l.done !== today()) {
-							clearInterval(t);
-							ok();
-						}
+				hint("내일 와도 되고, 지금 깨워도 됩니다");
+				let clock = 0;
+				await Promise.race([choose(["지금 아침 만들기"]), new Promise((ok) => {
+					clock = window.setInterval(() => {
+						if (save.life === l && l.done !== today()) ok();
 					}, 2e4);
-				});
+				})]);
+				clearInterval(clock);
+				$("choices").replaceChildren();
+				hint("");
 				if (save.life !== l || !l.asleep) return;
 			}
 			l.asleep = false;
@@ -4199,7 +4442,7 @@ var count = () => {
 function openTown(pick) {
 	pickOf = pick;
 	$("town").hidden = false;
-	const got = save.town.length ? visit() : 0;
+	const got = save.town.length ? visit$1() : 0;
 	paintTown(true);
 	$("townB").hidden = !save.town.length;
 	count();
@@ -4735,6 +4978,11 @@ function touch(t) {
 	touched(t);
 }
 var demo = newLife("", friendDoodle());
+var visit = (n) => {
+	card(n.card, n.letter, "닫기", `${n.name}의 카드`, () => {
+		gifts(n.name, n.strokes, n.dish);
+	});
+};
 function goHome() {
 	home = true;
 	reset();
@@ -4756,9 +5004,7 @@ function goHome() {
 	choose$1(save.town.length ? [go, town] : [go], 0).then((c) => {
 		wake();
 		if (c === town) {
-			openTown((n) => {
-				card(n.card, n.letter, "닫기", `${n.name}의 카드`);
-			});
+			openTown(visit);
 			waitTown();
 		} else if (l) enter();
 		else birth();
@@ -4776,9 +5022,7 @@ function enter() {
 	run(() => {
 		goHome();
 		reset();
-		openTown((n) => {
-			card(n.card, n.letter, "닫기", `${n.name}의 카드`);
-		});
+		openTown(visit);
 		waitTown();
 	});
 }
@@ -4920,6 +5164,11 @@ document.addEventListener("visibilitychange", () => {
 	else comeBack();
 });
 goHome();
+var got = carried();
+if (got) {
+	history.replaceState(null, "", location.pathname + location.search);
+	gifts(got.name, got.me, got.food);
+}
 </script>
 </body>
 </html>
